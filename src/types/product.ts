@@ -3,13 +3,12 @@ export interface Product {
   title: string;
   description: string;
   category: string;
+  categoryId?: string | number;
   price: number;
-  discountPercentage: number;
+  thumbnail: string;
   rating: number;
   stock: number;
-  thumbnail: string;
-  images: string[];
-  brand?: string;
+  discountPercentage: number;
 }
 
 export interface ProductResponse {

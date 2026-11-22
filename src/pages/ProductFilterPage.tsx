@@ -52,7 +52,19 @@ const ProductFilterPage = () => {
   const searchQuery = searchParams.get("q") || "";
 
   const { addToCart } = useCart();
+
   const { toggleWishlist, isWishlisted } = useWishlist();
+
+  const handleToggleWishlist = (product: Product) => {
+    toggleWishlist({
+      id: String(product.id),
+      title: product.title,
+      price: product.price,
+      thumbnail: product.thumbnail,
+      category: product.category,
+      categoryId: String(product.categoryId),
+    });
+  };
 
   // Load Products
   useEffect(() => {
@@ -126,6 +138,8 @@ const ProductFilterPage = () => {
       price: product.price,
       image: product.thumbnail,
       quantity: 1,
+      category: product.category,
+      categoryId: String(product.categoryId),
     });
   };
 
@@ -306,7 +320,7 @@ const ProductFilterPage = () => {
                     key={product.id}
                     product={product}
                     isWishlisted={isWishlisted(product.id)}
-                    onToggleWishlist={toggleWishlist}
+                    onToggleWishlist={handleToggleWishlist}
                     onAddToCart={handleAddToCart}
                   />
                 ))}

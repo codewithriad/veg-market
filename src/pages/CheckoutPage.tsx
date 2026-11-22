@@ -138,7 +138,7 @@ const CheckoutPage = () => {
             Almost There!
           </span>
 
-          <h1 className="mt-2 text-3xl font-extrabold text-gray-900 sm:text-4xl">
+          <h1 className="mt-2 text-3xl font-medium text-gray-900 sm:text-4xl">
             Checkout
           </h1>
 
@@ -410,102 +410,125 @@ const CheckoutPage = () => {
               </div>
             </div>
 
-            {/* Right: Order Summary */}
-            <aside className="h-fit rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-5">
-                <h2 className="text-lg font-extrabold text-gray-900">
-                  Your Order
-                </h2>
+            {/* Modern Order Summary */}
+            <aside className="h-fit overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm lg:sticky lg:top-24">
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-gray-100 px-5 py-5 sm:px-6">
+                <div>
+                  <h2 className="text-lg font-bold tracking-tight text-gray-900">
+                    Order Summary
+                  </h2>
+                  <p className="mt-1 text-xs text-gray-400">
+                    Review your selected products
+                  </p>
+                </div>
 
-                <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
-                  {cartItems.reduce((sum, item) => sum + item.quantity, 0)}{" "}
-                  Items
+                <span className="rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-700">
+                  {cartItems.length} Products
                 </span>
               </div>
 
-              {/* Products */}
-              <div className="my-5 max-h-72 space-y-4 overflow-y-auto">
+              {/* Product List */}
+              <div className="max-h-80 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
                 {cartItems.map((item) => (
                   <div key={item.id} className="flex items-center gap-3">
-                    <div className="relative shrink-0">
+                    {/* Product Image */}
+                    <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl bg-gray-50">
                       <img
                         src={item.image}
                         alt={item.name}
-                        className="h-16 w-16 rounded-xl bg-gray-50 object-cover"
+                        className="h-full w-full object-cover"
                       />
-
-                      <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-green-700 text-[10px] font-bold text-white">
-                        {item.quantity}
-                      </span>
                     </div>
 
+                    {/* Product Information */}
                     <div className="min-w-0 flex-1">
-                      <h3 className="line-clamp-2 text-sm font-semibold text-gray-800">
+                      <h3 className="line-clamp-2 text-sm font-semibold leading-5 text-gray-800">
                         {item.name}
                       </h3>
 
                       <p className="mt-1 text-xs text-gray-400">
-                        Qty: {item.quantity}
+                        {item.quantity} × ৳{item.price.toFixed(2)}
                       </p>
                     </div>
 
-                    <p className="shrink-0 text-sm font-bold text-gray-900">
-                      ৳{(item.price * item.quantity).toFixed(2)}
-                    </p>
+                    {/* Item Total */}
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-bold text-gray-900">
+                        ৳{(item.price * item.quantity).toFixed(2)}
+                      </p>
+                    </div>
                   </div>
                 ))}
               </div>
 
-              {/* Price Details */}
-              <div className="space-y-4 border-t border-gray-100 pt-5 text-sm">
-                <div className="flex justify-between text-gray-500">
-                  <span>Subtotal</span>
-                  <span className="font-semibold text-gray-900">
-                    ৳{subtotal.toFixed(2)}
-                  </span>
+              {/* Price Breakdown */}
+              <div className="border-t border-gray-100 bg-gray-50/60 px-5 py-5 sm:px-6">
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Subtotal</span>
+                    <span className="font-medium text-gray-900">
+                      ৳{subtotal.toFixed(2)}
+                    </span>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Delivery Charge</span>
+                    <span className="font-medium text-gray-900">
+                      {deliveryCharge === 0
+                        ? "FREE"
+                        : `৳${deliveryCharge.toFixed(2)}`}
+                    </span>
+                  </div>
+
+                  {deliveryCharge === 0 && (
+                    <div className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-700">
+                      <CheckCircle2 size={15} />
+                      Free delivery unlocked!
+                    </div>
+                  )}
                 </div>
 
-                <div className="flex justify-between text-gray-500">
-                  <span>Delivery Charge</span>
-                  <span className="font-semibold text-gray-900">
-                    {deliveryCharge === 0 ? "FREE" : `৳${deliveryCharge}`}
-                  </span>
-                </div>
+                {/* Grand Total */}
+                <div className="mt-5 flex items-center justify-between border-t border-dashed border-gray-200 pt-5">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">
+                      Grand Total
+                    </p>
+                    <p className="mt-1 text-xs text-gray-400">
+                      Including delivery charge
+                    </p>
+                  </div>
 
-                {deliveryCharge === 0 && (
-                  <p className="rounded-lg bg-green-50 p-2 text-xs text-green-700">
-                    Congratulations! You have unlocked free delivery.
-                  </p>
-                )}
-
-                <div className="flex justify-between border-t border-gray-100 pt-4 text-base font-extrabold text-gray-900">
-                  <span>Grand Total</span>
-                  <span className="text-xl text-green-700">
+                  <span className="text-2xl font-bold tracking-tight text-green-700">
                     ৳{total.toFixed(2)}
                   </span>
                 </div>
               </div>
 
               {/* Place Order */}
-              <button
-                type="submit"
-                className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 py-4 text-sm font-bold text-white shadow-lg shadow-green-700/20 transition hover:bg-green-800 hover:shadow-green-700/30 active:scale-[0.98]"
-              >
-                <ShoppingBag size={19} />
-                Place Order
-              </button>
+              <div className="px-5 pb-5 sm:px-6">
+                <button
+                  type="submit"
+                  className="group flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 py-4 text-sm font-bold text-white shadow-md shadow-green-700/10 transition-all duration-300 hover:-translate-y-0.5 hover:bg-green-800 hover:shadow-lg active:translate-y-0"
+                >
+                  <ShoppingBag size={18} />
+                  Place Order
+                </button>
 
-              <div className="mt-5 flex items-center justify-center gap-2 text-xs text-gray-400">
-                <ShieldCheck size={16} className="text-green-600" />
-                Secure checkout experience
+                {/* Security Info */}
+                <div className="mt-4 flex items-center justify-center gap-2 text-xs text-gray-400">
+                  <ShieldCheck size={15} className="text-green-600" />
+                  Secure checkout experience
+                </div>
+
+                <Link
+                  to="/cart"
+                  className="mt-4 block text-center text-xs font-semibold text-green-700 transition hover:text-green-800 hover:underline"
+                >
+                  Edit Shopping Cart
+                </Link>
               </div>
-
-              <Link
-                to="/cart"
-                className="mt-5 block text-center text-xs font-semibold text-green-700 hover:underline"
-              >
-                Edit Shopping Cart
-              </Link>
             </aside>
           </div>
         </form>

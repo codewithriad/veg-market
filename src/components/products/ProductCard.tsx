@@ -5,7 +5,7 @@ import type { Product } from "../../types/product";
 interface ProductCardProps {
   product: Product;
   isWishlisted: boolean;
-  onToggleWishlist: (id: number) => void;
+  onToggleWishlist: (product: Product) => void;
   onAddToCart: (product: Product) => void;
 }
 
@@ -43,10 +43,10 @@ const ProductCard = ({
         {/* Wishlist */}
         <button
           type="button"
-          aria-label="Toggle wishlist"
+          aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
           onClick={(e) => {
             e.stopPropagation();
-            onToggleWishlist(product.id);
+            onToggleWishlist(product);
           }}
           className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md transition hover:scale-110"
         >
@@ -84,9 +84,11 @@ const ProductCard = ({
 
         <div className="mt-2 flex items-center gap-1">
           <Star size={14} className="fill-amber-400 text-amber-400" />
+
           <span className="text-xs font-medium text-gray-600">
             {product.rating}
           </span>
+
           <span className="text-xs text-gray-400">
             ({product.stock} in stock)
           </span>

@@ -6,6 +6,8 @@ export interface CartItem {
   price: number;
   image: string;
   quantity: number;
+  category: string;
+  categoryId: string;
 }
 
 export interface CartContextType {
@@ -13,6 +15,7 @@ export interface CartContextType {
   cartCount: number;
   addToCart: (item: CartItem) => void;
   removeFromCart: (id: string) => void;
+  updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
 }
 

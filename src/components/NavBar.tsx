@@ -18,11 +18,9 @@ import {
 } from "lucide-react";
 
 import { useCart } from "../context/useCart";
+import { useWishlist } from "../hooks/useWishlist";
 
 // Types
-type NavbarProps = {
-  wishlistCount?: number;
-};
 
 type BadgeProps = {
   count: number;
@@ -49,12 +47,13 @@ const Badge = ({ count, className = "" }: BadgeProps) => {
 };
 
 // Main Navbar
-const Navbar = ({ wishlistCount = 0 }: NavbarProps) => {
+const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
 
   const { cartCount } = useCart();
+  const { wishlistCount } = useWishlist();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -228,12 +227,16 @@ const Navbar = ({ wishlistCount = 0 }: NavbarProps) => {
               {/* Wishlist */}
               <Link
                 to="/wishlist"
-                aria-label={`Wishlist ${wishlistCount} items`}
-                title="Wishlist"
-                className={`${iconButton} hidden sm:flex`}
+                className="relative flex items-center justify-center"
+                aria-label={`Wishlist with ${wishlistCount} items`}
               >
-                <Heart size={21} />
-                <Badge count={wishlistCount} />
+                <Heart className="h-6 w-6" />
+
+                {wishlistCount > 0 && (
+                  <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-semibold text-white">
+                    {wishlistCount}
+                  </span>
+                )}
               </Link>
 
               {/* Cart */}
