@@ -1,244 +1,343 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Heart,
-  ShoppingCart,
-  Star,
   Minus,
   Plus,
-  LoaderCircle,
+  ShoppingCart,
+  Star,
+  Truck,
+  ShieldCheck,
+  RefreshCw,
 } from "lucide-react";
 
-import { getProductById } from "../api/productApi";
 import { useCart } from "../context/useCart";
 import { useWishlist } from "../hooks/useWishlist";
 import type { Product } from "../types/product";
 
-const ProductDetailsPage = () => {
+interface ProductDetailsPageProps {
+  products?: Product[];
+}
+
+const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [product, setProduct] = useState<Product | null>(null);
-  const [selectedImage, setSelectedImage] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [loading, setLoading] = useState(true);
-
   const { addToCart } = useCart();
+
   const { toggleWishlist, isWishlisted } = useWishlist();
 
-  useEffect(() => {
-    if (!id) return;
+  // Find product
+  const product = products.find((item) => String(item.id) === String(id));
 
-    let cancelled = false;
+  const [quantity, setQuantity] = useState(1);
+  const [selectedImage, setSelectedImage] = useState("");
 
-    const loadProduct = async () => {
-      try {
-        setLoading(true);
-        const data = await getProductById(id);
-
-        if (!cancelled) {
-          setProduct(data);
-          setSelectedImage(data.thumbnail);
-        }
-      } catch {
-        if (!cancelled) setProduct(null);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    loadProduct();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <LoaderCircle className="animate-spin text-green-700" size={40} />
-      </div>
-    );
-  }
-
+  // Product not found
   if (!product) {
     return (
-      <div className="p-20 text-center">
-        Product not found.
-        <button
-          onClick={() => navigate("/products")}
-          className="mt-4 block mx-auto text-green-700"
+      <section className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
+        <h2 className="text-2xl font-bold text-gray-900">Product Not Found</h2>
+
+        <p className="mt-2 text-gray-500">
+          Sorry, this product is currently unavailable.
+        </p>
+
+        <Link
+          to="/products"
+          className="mt-6 rounded-xl bg-green-600 px-6 py-3 font-semibold text-white hover:bg-green-700"
         >
-          Back to Products
-        </button>
-      </div>
+          Browse Products
+        </Link>
+      </section>
     );
   }
 
-  const price = product.price * (1 - product.discountPercentage / 100);
+  // Product images
+  const productImages = product.images?.length
+    ? product.images
+    : [product.thumbnail];
 
+  const activeImage = productImages.includes(selectedImage)
+    ? selectedImage
+    : productImages[0];
+
+  const discountedPrice =
+    product.price - (product.price * product.discountPercentage) / 100;
+
+  const saved = isWishlisted(product.id);
+
+  const isOutOfStock = product.stock <= 0;
+
+  // Quantity handlers
+  const increaseQuantity = () => {
+    setQuantity((prev) => Math.min(prev + 1, product.stock));
+  };
+
+  const decreaseQuantity = () => {
+    setQuantity((prev) => Math.max(1, prev - 1));
+  };
+
+  // Add to Cart
   const handleAddToCart = () => {
+    if (isOutOfStock) return;
+
     addToCart({
       id: String(product.id),
       name: product.title,
-      price: product.price,
+      price: discountedPrice,
       image: product.thumbnail,
       quantity,
+      category: product.category,
+      categoryId: String(product.categoryId ?? ""),
     });
+  };
 
-    navigate("/checkout");
+  // Toggle Wishlist
+  const handleToggleWishlist = () => {
+    toggleWishlist({
+      id: String(product.id),
+      title: product.title,
+      price: product.price,
+      thumbnail: product.thumbnail,
+      category: product.category,
+      categoryId: String(product.categoryId ?? ""),
+    });
   };
 
   return (
-    <section className="min-h-screen bg-gray-50 px-4 py-10 sm:px-6">
-      <div className="mx-auto max-w-7xl">
+    <section className="min-h-screen bg-gray-50/70 py-8 sm:py-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        {/* Back Navigation */}
         <button
           onClick={() => navigate(-1)}
-          className="mb-7 flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-green-700"
+          className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-green-700"
         >
           <ArrowLeft size={18} />
           Back to Products
         </button>
 
-        <div className="grid gap-10 rounded-3xl border border-gray-100 bg-white p-5 shadow-sm md:grid-cols-2 md:p-10">
+        {/* Product Details */}
+        <div className="grid grid-cols-1 gap-8 rounded-3xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6 lg:grid-cols-2 lg:gap-12 lg:p-10">
           {/* Image Gallery */}
           <div>
-            <div className="overflow-hidden rounded-2xl bg-gray-50">
+            <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-gray-50 p-6 sm:p-10">
               <img
-                src={selectedImage}
+                src={activeImage}
                 alt={product.title}
-                className="aspect-square w-full object-contain"
+                className="h-full w-full object-contain"
               />
-            </div>
 
-            <div className="mt-4 flex gap-3 overflow-x-auto">
-              {[...new Set([product.thumbnail, ...product.images])].map(
-                (image) => (
-                  <button
-                    key={image}
-                    onClick={() => setSelectedImage(image)}
-                    className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 ${
-                      selectedImage === image
-                        ? "border-green-600"
-                        : "border-gray-100"
-                    }`}
-                  >
-                    <img
-                      src={image}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-                ),
+              {product.discountPercentage > 0 && (
+                <span className="absolute left-4 top-4 rounded-full bg-red-500 px-4 py-2 text-sm font-bold text-white">
+                  -{Math.round(product.discountPercentage)}% OFF
+                </span>
               )}
-            </div>
-          </div>
-
-          {/* Product Information */}
-          <div className="flex flex-col justify-center">
-            <span className="text-xs font-bold uppercase tracking-widest text-green-600">
-              {product.category}
-            </span>
-
-            <h1 className="mt-3 text-3xl font-extrabold text-gray-900">
-              {product.title}
-            </h1>
-
-            <div className="mt-4 flex items-center gap-2">
-              <Star size={18} className="fill-amber-400 text-amber-400" />
-              <span className="font-semibold">{product.rating}</span>
-              <span className="text-sm text-gray-400">
-                | {product.stock} available (demo stock)
-              </span>
-            </div>
-
-            <div className="my-6 border-y border-gray-100 py-6">
-              <div className="flex items-center gap-3">
-                <span className="text-3xl font-extrabold text-green-700">
-                  ${price.toFixed(2)}
-                </span>
-
-                {product.discountPercentage > 0 && (
-                  <>
-                    <span className="text-lg text-gray-400 line-through">
-                      ${product.price.toFixed(2)}
-                    </span>
-                    <span className="rounded-lg bg-red-50 px-2 py-1 text-xs font-bold text-red-600">
-                      Save {Math.round(product.discountPercentage)}%
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <p className="text-sm leading-7 text-gray-600">
-              {product.description}
-            </p>
-
-            {/* Quantity */}
-            <div className="mt-8">
-              <label className="mb-3 block text-sm font-bold text-gray-800">
-                Quantity
-              </label>
-
-              <div className="flex w-fit items-center overflow-hidden rounded-xl border border-gray-200">
-                <button
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  disabled={quantity <= 1}
-                  className="p-3 text-gray-600 hover:bg-gray-100 disabled:opacity-40"
-                >
-                  <Minus size={18} />
-                </button>
-
-                <span className="min-w-12 text-center font-bold">
-                  {quantity}
-                </span>
-
-                <button
-                  onClick={() =>
-                    setQuantity((q) => Math.min(product.stock, q + 1))
-                  }
-                  disabled={quantity >= product.stock}
-                  className="p-3 text-gray-600 hover:bg-gray-100 disabled:opacity-40"
-                >
-                  <Plus size={18} />
-                </button>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="mt-7 flex gap-3">
-              <button
-                onClick={handleAddToCart}
-                disabled={product.stock <= 0}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-4 font-bold text-white transition hover:bg-green-800 disabled:opacity-50"
-              >
-                <ShoppingCart size={20} />
-                Add to Cart
-              </button>
 
               <button
-                onClick={() => toggleWishlist(product.id)}
-                aria-label="Toggle wishlist"
-                className="rounded-xl border border-gray-200 p-4 text-gray-600 transition hover:border-red-200 hover:text-red-500"
+                onClick={handleToggleWishlist}
+                aria-label={saved ? "Remove from wishlist" : "Add to wishlist"}
+                className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-md transition hover:scale-110"
               >
                 <Heart
                   size={21}
                   className={
-                    isWishlisted(product.id) ? "fill-red-500 text-red-500" : ""
+                    saved ? "fill-red-500 text-red-500" : "text-gray-600"
                   }
                 />
               </button>
             </div>
 
-            <div className="mt-7 space-y-3 border-t border-gray-100 pt-6 text-sm text-gray-500">
-              <p>✓ Quality information from demo product data</p>
-              <p>✓ Secure shopping experience (checkout integration pending)</p>
-              <p>✓ Product availability is illustrative</p>
+            {/* Thumbnail Images */}
+            {productImages.length > 1 && (
+              <div className="mt-4 grid grid-cols-4 gap-3">
+                {productImages.map((image, index) => (
+                  <button
+                    key={`${image}-${index}`}
+                    onClick={() => setSelectedImage(image)}
+                    className={`aspect-square overflow-hidden rounded-xl border-2 bg-gray-50 p-2 transition ${
+                      activeImage === image
+                        ? "border-green-600"
+                        : "border-transparent hover:border-green-200"
+                    }`}
+                  >
+                    <img
+                      src={image}
+                      alt={`${product.title} ${index + 1}`}
+                      className="h-full w-full object-contain"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Product Information */}
+          <div className="flex flex-col">
+            <span className="w-fit rounded-full bg-green-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-green-700">
+              {product.category}
+            </span>
+
+            <h1 className="mt-4 text-2xl font-bold leading-tight text-gray-900 sm:text-3xl lg:text-4xl">
+              {product.title}
+            </h1>
+
+            {/* Rating and Stock */}
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-1">
+                <Star size={18} className="fill-amber-400 text-amber-400" />
+                <span className="font-semibold text-gray-800">
+                  {product.rating}
+                </span>
+              </div>
+
+              <span className="text-sm text-gray-400">|</span>
+
+              <span
+                className={`text-sm font-semibold ${
+                  isOutOfStock ? "text-red-500" : "text-green-600"
+                }`}
+              >
+                {isOutOfStock ? "Out of Stock" : `${product.stock} Available`}
+              </span>
+            </div>
+
+            {/* Price */}
+            <div className="mt-7 flex items-center gap-3">
+              <span className="text-3xl font-bold text-green-700">
+                ৳{discountedPrice.toFixed(2)}
+              </span>
+
+              {product.discountPercentage > 0 && (
+                <>
+                  <span className="text-lg text-gray-400 line-through">
+                    ৳{product.price.toFixed(2)}
+                  </span>
+
+                  <span className="rounded-lg bg-red-50 px-3 py-1 text-xs font-bold text-red-600">
+                    Save {product.discountPercentage}%
+                  </span>
+                </>
+              )}
+            </div>
+
+            {/* Description */}
+            <div className="mt-7 border-t border-gray-100 pt-6">
+              <h2 className="text-lg font-semibold text-gray-900">
+                Product Description
+              </h2>
+
+              <p className="mt-3 text-sm leading-7 text-gray-500">
+                {product.description}
+              </p>
+            </div>
+
+            {/* Quantity */}
+            <div className="mt-7">
+              <h3 className="mb-3 text-sm font-semibold text-gray-800">
+                Quantity
+              </h3>
+
+              <div className="flex items-center gap-4">
+                <div className="flex items-center rounded-xl border border-gray-200">
+                  <button
+                    onClick={decreaseQuantity}
+                    disabled={quantity <= 1}
+                    className="p-3 text-gray-600 transition hover:text-green-700 disabled:opacity-40"
+                    aria-label="Decrease quantity"
+                  >
+                    <Minus size={17} />
+                  </button>
+
+                  <span className="min-w-10 text-center font-semibold text-gray-900">
+                    {quantity}
+                  </span>
+
+                  <button
+                    onClick={increaseQuantity}
+                    disabled={quantity >= product.stock}
+                    className="p-3 text-gray-600 transition hover:text-green-700 disabled:opacity-40"
+                    aria-label="Increase quantity"
+                  >
+                    <Plus size={17} />
+                  </button>
+                </div>
+
+                <span className="text-xs text-gray-400">
+                  Maximum {product.stock} items
+                </span>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <button
+                onClick={handleAddToCart}
+                disabled={isOutOfStock}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-4 font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+              >
+                <ShoppingCart size={20} />
+                {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+              </button>
+
+              <button
+                onClick={handleToggleWishlist}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-6 py-4 font-semibold transition ${
+                  saved
+                    ? "border-red-200 bg-red-50 text-red-500"
+                    : "border-gray-200 text-gray-700 hover:border-red-200 hover:text-red-500"
+                }`}
+              >
+                <Heart size={20} className={saved ? "fill-current" : ""} />
+                {saved ? "Saved" : "Wishlist"}
+              </button>
+            </div>
+
+            {/* Additional Information */}
+            <div className="mt-8 grid grid-cols-1 gap-4 border-t border-gray-100 pt-6 sm:grid-cols-3">
+              <div className="flex items-center gap-3">
+                <Truck size={23} className="text-green-600" />
+                <div>
+                  <p className="text-xs font-semibold text-gray-800">
+                    Fast Delivery
+                  </p>
+                  <p className="text-xs text-gray-400">Fresh at your door</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <ShieldCheck size={23} className="text-green-600" />
+                <div>
+                  <p className="text-xs font-semibold text-gray-800">
+                    Quality Assured
+                  </p>
+                  <p className="text-xs text-gray-400">Carefully selected</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <RefreshCw size={23} className="text-green-600" />
+                <div>
+                  <p className="text-xs font-semibold text-gray-800">
+                    Fresh Products
+                  </p>
+                  <p className="text-xs text-gray-400">Quality you can trust</p>
+                </div>
+              </div>
             </div>
           </div>
+        </div>
+
+        {/* Continue Shopping */}
+        <div className="mt-8 flex justify-center">
+          <Link
+            to="/products"
+            className="inline-flex items-center gap-2 rounded-xl border border-green-600 px-6 py-3 text-sm font-semibold text-green-700 transition hover:bg-green-50"
+          >
+            <ArrowLeft size={16} />
+            Continue Shopping
+          </Link>
         </div>
       </div>
     </section>

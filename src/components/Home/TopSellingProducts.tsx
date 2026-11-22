@@ -57,6 +57,8 @@ const TopSellingProducts = () => {
       price: product.price,
       image: product.image,
       quantity: 1,
+      category: product.badge || "Vegetables & Fruits",
+      categoryId: "",
     });
   };
 
