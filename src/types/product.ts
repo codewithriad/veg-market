@@ -1,15 +1,17 @@
 export interface Product {
-  id: number;
+  id: string;
   title: string;
   description: string;
   category: string;
   categoryId?: string | number;
+  categorySlug?: string;
   price: number;
   thumbnail: string;
   images?: string[];
-  rating: number;
+  rating?: number;
   stock: number;
-  discountPercentage: number;
+  discountPercentage?: number;
+  isAvailable?: boolean;
 }
 
 export interface ProductResponse {

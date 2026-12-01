@@ -1,6 +1,6 @@
 import type { Product, ProductResponse } from "../types/product";
 
-const API_URL = "https://dummyjson.com";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 export const getProducts = async (): Promise<Product[]> => {
   const response = await fetch(

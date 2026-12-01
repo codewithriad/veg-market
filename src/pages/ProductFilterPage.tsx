@@ -52,21 +52,25 @@ const ProductFilterPage = () => {
   const searchQuery = searchParams.get("q") || "";
 
   const { addToCart } = useCart();
-
   const { toggleWishlist, isWishlisted } = useWishlist();
 
-  const handleToggleWishlist = (product: Product) => {
-    toggleWishlist({
-      id: String(product.id),
-      title: product.title,
-      price: product.price,
-      thumbnail: product.thumbnail,
-      category: product.category,
-      categoryId: String(product.categoryId),
-    });
+  // load products from Veg Market backend
+
+  const loadProducts = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await getProducts();
+      setProducts(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load products");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Load Products
+  // Load products from Veg Market backend
   useEffect(() => {
     const loadProducts = async () => {
       try {
@@ -85,15 +89,22 @@ const ProductFilterPage = () => {
     loadProducts();
   }, []);
 
-  // Filter Products
+  // Filter products using MongoDB categorySlug
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
-    // Category Filter
     if (activeCategory !== "all") {
       const keywords = CATEGORY_KEYWORDS[activeCategory] || [];
 
       result = result.filter((product) => {
+        const productSlug = product.categorySlug?.toLowerCase();
+
+        // Prefer exact categorySlug matching
+        if (productSlug) {
+          return productSlug === activeCategory;
+        }
+
+        // Fallback for products without categorySlug
         const searchableText =
           `${product.title} ${product.category}`.toLowerCase();
 
@@ -101,24 +112,23 @@ const ProductFilterPage = () => {
       });
     }
 
-    // Search Filter
+    // Search products
     if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
+      const query = searchQuery.trim().toLowerCase();
 
       result = result.filter((product) =>
-        `${product.title} ${product.description}`.toLowerCase().includes(query),
+        `${product.title} ${product.description} ${product.category}`
+          .toLowerCase()
+          .includes(query),
       );
     }
 
     return result;
   }, [products, activeCategory, searchQuery]);
 
-  // Category Change
+  // Change category without losing search query
   const handleCategoryChange = (id: string) => {
     const params = new URLSearchParams(searchParams);
-
-    // Remove previous search when selecting a category
-    params.delete("q");
 
     if (id === "all") {
       params.delete("category");
@@ -130,7 +140,7 @@ const ProductFilterPage = () => {
     setIsCategoryOpen(false);
   };
 
-  // Add to Cart
+  // Add product to cart
   const handleAddToCart = (product: Product) => {
     addToCart({
       id: String(product.id),
@@ -139,13 +149,28 @@ const ProductFilterPage = () => {
       image: product.thumbnail,
       quantity: 1,
       category: product.category,
-      categoryId: String(product.categoryId),
+      categoryId: String(
+        product.categoryId ?? product.categorySlug ?? product.category,
+      ),
     });
   };
 
-  // Selected Category
+  // Toggle wishlist
+  const handleToggleWishlist = (product: Product) => {
+    toggleWishlist({
+      id: String(product.id),
+      title: product.title,
+      price: product.price,
+      thumbnail: product.thumbnail,
+      category: product.category,
+      categoryId: String(
+        product.categoryId ?? product.categorySlug ?? product.category,
+      ),
+    });
+  };
+
   const selectedCategory =
-    ALL_CATEGORIES.find((cat) => cat.id === activeCategory)?.name ||
+    ALL_CATEGORIES.find((category) => category.id === activeCategory)?.name ||
     "All Categories";
 
   return (
@@ -177,7 +202,6 @@ const ProductFilterPage = () => {
           >
             <span className="flex items-center gap-3">
               <SlidersHorizontal size={19} className="text-green-700" />
-
               <span className="text-sm font-bold">Categories</span>
 
               <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">
@@ -205,14 +229,11 @@ const ProductFilterPage = () => {
               lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto
             `}
           >
-            {/* Sidebar Header */}
             <div className="mb-4 flex items-center gap-2 border-b border-gray-100 pb-4">
               <SlidersHorizontal size={19} className="text-green-700" />
-
               <h2 className="font-bold text-black">Categories</h2>
             </div>
 
-            {/* Category List */}
             <ul className="space-y-1">
               {ALL_CATEGORIES.map((category) => {
                 const active = activeCategory === category.id;
@@ -289,7 +310,7 @@ const ProductFilterPage = () => {
 
                 <button
                   type="button"
-                  onClick={() => window.location.reload()}
+                  onClick={loadProducts}
                   className="mt-4 font-semibold text-green-700 hover:underline"
                 >
                   Try Again
@@ -319,7 +340,7 @@ const ProductFilterPage = () => {
                   <ProductCard
                     key={product.id}
                     product={product}
-                    isWishlisted={isWishlisted(product.id)}
+                    isWishlisted={isWishlisted(String(product.id))}
                     onToggleWishlist={handleToggleWishlist}
                     onAddToCart={handleAddToCart}
                   />

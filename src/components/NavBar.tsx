@@ -161,7 +161,7 @@ const Navbar = () => {
       >
         <div className="relative mx-auto max-w-[100rem] px-4 sm:px-6 lg:px-8">
           {/* Main Navigation */}
-          <div className="flex h-[68px] items-center justify-between gap-3 lg:h-[82px]">
+          <div className="flex h-17 items-center justify-between gap-3 lg:h-[82px]">
             {/* Mobile Menu */}
             <button
               type="button"
