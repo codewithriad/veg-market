@@ -1,5 +1,5 @@
 export interface Product {
-  id: string;
+  _id: string;
   title: string;
   description: string;
   category: string;
@@ -14,11 +14,22 @@ export interface Product {
   isAvailable?: boolean;
 }
 
-export interface ProductResponse {
-  products: Product[];
+export interface ProductApiResponse {
+  success: boolean;
   total: number;
-  skip: number;
-  limit: number;
+  data: Product[];
+}
+
+export interface ProductResponse {
+  success: boolean;
+  total: number;
+  data: Product[];
+}
+
+export interface CategoryProductResponse {
+  success: boolean;
+  total: number;
+  products: Product[];
 }
 
 export interface CartProduct {

@@ -1,18 +1,17 @@
-import type { Product, ProductResponse } from "../types/product";
+import type { Product, ProductApiResponse } from "../types/product";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 export const getProducts = async (): Promise<Product[]> => {
-  const response = await fetch(
-    `${API_URL}/products/category/groceries?limit=100`,
-  );
+  const response = await fetch(`${API_URL}/products`);
 
   if (!response.ok) {
     throw new Error("Failed to fetch products");
   }
 
-  const data: ProductResponse = await response.json();
-  return data.products;
+  const result: ProductApiResponse = await response.json();
+
+  return result.data;
 };
 
 export const getProductById = async (id: string): Promise<Product> => {
@@ -34,6 +33,6 @@ export const searchProducts = async (query: string): Promise<Product[]> => {
     throw new Error("Product search failed");
   }
 
-  const data: ProductResponse = await response.json();
-  return data.products;
+  const data: Product[] = await response.json();
+  return data;
 };

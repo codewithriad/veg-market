@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   SlidersHorizontal,
@@ -48,63 +48,83 @@ const ProductFilterPage = () => {
   const [error, setError] = useState("");
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
 
-  const activeCategory = searchParams.get("category") || "all";
-  const searchQuery = searchParams.get("q") || "";
-
   const { addToCart } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
 
-  // load products from Veg Market backend
+  const activeCategory = searchParams.get("category") || "all";
+  const searchQuery = searchParams.get("q") || "";
 
-  const loadProducts = async () => {
+  // Load products
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
     try {
-      setLoading(true);
-      setError("");
-
       const data = await getProducts();
       setProducts(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load products");
+      console.error("Product loading error:", err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load products. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  // Load products from Veg Market backend
   useEffect(() => {
-    const loadProducts = async () => {
-      try {
-        setLoading(true);
-        setError("");
+    let ignore = false;
 
+    const fetchProducts = async () => {
+      try {
         const data = await getProducts();
-        setProducts(data);
-      } catch {
-        setError("Unable to load products. Please try again.");
+
+        if (!ignore) {
+          setProducts(data);
+          setError("");
+        }
+      } catch (err) {
+        if (!ignore) {
+          console.error("Product loading error:", err);
+
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load products. Please try again.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!ignore) {
+          setLoading(false);
+        }
       }
     };
 
-    loadProducts();
+    fetchProducts();
+
+    return () => {
+      ignore = true;
+    };
   }, []);
 
-  // Filter products using MongoDB categorySlug
+  // Filter products
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
+    // Category filter
     if (activeCategory !== "all") {
       const keywords = CATEGORY_KEYWORDS[activeCategory] || [];
 
       result = result.filter((product) => {
         const productSlug = product.categorySlug?.toLowerCase();
 
-        // Prefer exact categorySlug matching
         if (productSlug) {
           return productSlug === activeCategory;
         }
 
-        // Fallback for products without categorySlug
         const searchableText =
           `${product.title} ${product.category}`.toLowerCase();
 
@@ -112,7 +132,7 @@ const ProductFilterPage = () => {
       });
     }
 
-    // Search products
+    // Search filter
     if (searchQuery.trim()) {
       const query = searchQuery.trim().toLowerCase();
 
@@ -126,9 +146,11 @@ const ProductFilterPage = () => {
     return result;
   }, [products, activeCategory, searchQuery]);
 
-  // Change category without losing search query
+  // Change category and clear previous search
   const handleCategoryChange = (id: string) => {
     const params = new URLSearchParams(searchParams);
+
+    params.delete("q");
 
     if (id === "all") {
       params.delete("category");
@@ -140,10 +162,15 @@ const ProductFilterPage = () => {
     setIsCategoryOpen(false);
   };
 
+  // Clear all filters
+  const handleClearFilters = () => {
+    setSearchParams({});
+  };
+
   // Add product to cart
   const handleAddToCart = (product: Product) => {
     addToCart({
-      id: String(product.id),
+      id: String(product._id),
       name: product.title,
       price: product.price,
       image: product.thumbnail,
@@ -155,10 +182,10 @@ const ProductFilterPage = () => {
     });
   };
 
-  // Toggle wishlist
+  // Wishlist
   const handleToggleWishlist = (product: Product) => {
     toggleWishlist({
-      id: String(product.id),
+      id: String(product._id),
       title: product.title,
       price: product.price,
       thumbnail: product.thumbnail,
@@ -281,7 +308,7 @@ const ProductFilterPage = () => {
               {activeCategory !== "all" || searchQuery ? (
                 <button
                   type="button"
-                  onClick={() => setSearchParams({})}
+                  onClick={handleClearFilters}
                   className="text-xs font-bold text-green-700 transition hover:text-green-900 hover:underline"
                 >
                   Clear Filters
@@ -327,7 +354,7 @@ const ProductFilterPage = () => {
 
                 <button
                   type="button"
-                  onClick={() => setSearchParams({})}
+                  onClick={handleClearFilters}
                   className="mt-5 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-green-800"
                 >
                   View All Products
@@ -338,10 +365,10 @@ const ProductFilterPage = () => {
               <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
                 {filteredProducts.map((product) => (
                   <ProductCard
-                    key={product.id}
+                    key={product._id}
                     product={product}
-                    isWishlisted={isWishlisted(String(product.id))}
-                    onToggleWishlist={handleToggleWishlist}
+                    isWishlisted={isWishlisted(product._id)}
+                    onToggleWishlist={() => handleToggleWishlist(product)}
                     onAddToCart={handleAddToCart}
                   />
                 ))}
