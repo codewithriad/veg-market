@@ -44,14 +44,15 @@ const ProductCard = ({
           alt={product.title}
           loading="lazy"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-          onError={(event) => {
-            event.currentTarget.src =
-              "https://placehold.co/600x400?text=Product+Image";
+          onError={(e) => {
+            e.currentTarget.onerror = null; // Prevents infinite loop if placeholder fails
+            const target = e.target as HTMLImageElement;
+            target.src = "https://placehold.co/600x400?text=Product+Image";
           }}
         />
 
         {/* Discount Badge */}
-        {discount > 0 && (
+        {(product.discountPercentage ?? 0) > 0 && (
           <span className="absolute left-3 top-3 rounded-full bg-red-500 px-3 py-1 text-xs font-semibold text-white">
             {discount}% OFF
           </span>

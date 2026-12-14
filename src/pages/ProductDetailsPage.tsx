@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+
 import {
   ArrowLeft,
   Heart,
@@ -16,41 +17,113 @@ import { useCart } from "../context/useCart";
 import { useWishlist } from "../hooks/useWishlist";
 import type { Product } from "../types/product";
 
-interface ProductDetailsPageProps {
-  products?: Product[];
-}
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api/";
 
-const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
-  const { id } = useParams();
+const ProductDetailsPage = () => {
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
   const { addToCart } = useCart();
-
   const { toggleWishlist, isWishlisted } = useWishlist();
 
-  // Find product
-  const product = products.find((item) => String(item.id) === String(id));
+  // Product states
+  const [product, setProduct] = useState<Product | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
+  // UI states
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState("");
 
-  // Product not found
-  if (!product) {
-    return (
-      <section className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
-        <h2 className="text-2xl font-bold text-gray-900">Product Not Found</h2>
+  // Fetch single product from backend
+  useEffect(() => {
+    if (!id) {
+      return;
+    }
 
-        <p className="mt-2 text-gray-500">
-          Sorry, this product is currently unavailable.
+    let ignore = false;
+
+    const fetchProduct = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        setProduct(null);
+        setSelectedImage("");
+        setQuantity(1);
+
+        const response = await fetch(
+          `${API_URL.replace(/\/?$/, "/")}products/${id}`,
+        );
+
+        if (!response.ok) {
+          throw new Error(
+            response.status === 404
+              ? "Product not found"
+              : "Failed to fetch product",
+          );
+        }
+
+        const result = await response.json();
+
+        // Backend response: { success: true, data: product }
+        if (!result.data) {
+          throw new Error("Product data is missing");
+        }
+
+        if (!ignore) {
+          setProduct(result.data);
+        }
+      } catch (err) {
+        if (!ignore) {
+          setError(err instanceof Error ? err.message : "Something went wrong");
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchProduct();
+
+    return () => {
+      ignore = true;
+    };
+  }, [id]);
+
+  const displayError = !id ? "Invalid product ID" : error;
+
+  // Loading state
+  if (loading && id) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p className="text-lg font-semibold text-green-700">
+          Loading product...
+        </p>
+      </div>
+    );
+  }
+
+  // Error state
+  if (displayError || !product) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4">
+        <h2 className="text-2xl font-bold text-gray-800">
+          {displayError || "Product not found"}
+        </h2>
+
+        <p className="text-center text-gray-500">
+          The product may have been removed or is unavailable.
         </p>
 
-        <Link
-          to="/products"
-          className="mt-6 rounded-xl bg-green-600 px-6 py-3 font-semibold text-white hover:bg-green-700"
+        <button
+          onClick={() => navigate("/products")}
+          className="rounded-xl bg-green-600 px-6 py-3 font-semibold text-white transition hover:bg-green-700"
         >
-          Browse Products
-        </Link>
-      </section>
+          Back to Products
+        </button>
+      </div>
     );
   }
 
@@ -63,11 +136,16 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
     ? selectedImage
     : productImages[0];
 
+  // Discount calculation
+  const discountPercentage = product.discountPercentage ?? 0;
+
   const discountedPrice =
-    product.price - (product.price * product.discountPercentage) / 100;
+    product.price - (product.price * discountPercentage) / 100;
 
-  const saved = isWishlisted(product.id);
+  // Wishlist
+  const saved = isWishlisted(String(product._id));
 
+  // Stock
   const isOutOfStock = product.stock <= 0;
 
   // Quantity handlers
@@ -84,7 +162,7 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
     if (isOutOfStock) return;
 
     addToCart({
-      id: String(product.id),
+      id: String(product._id),
       name: product.title,
       price: discountedPrice,
       image: product.thumbnail,
@@ -97,7 +175,7 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
   // Toggle Wishlist
   const handleToggleWishlist = () => {
     toggleWishlist({
-      id: String(product.id),
+      id: String(product._id),
       title: product.title,
       price: product.price,
       thumbnail: product.thumbnail,
@@ -124,17 +202,25 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
           <div>
             <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-gray-50 p-6 sm:p-10">
               <img
-                src={activeImage}
+                src={activeImage || product.thumbnail}
                 alt={product.title}
-                className="h-full w-full object-contain"
+                loading="lazy"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src =
+                    "https://placehold.co/600x400?text=Product+Image";
+                }}
               />
 
-              {product.discountPercentage > 0 && (
+              {/* Discount Badge */}
+              {discountPercentage > 0 && (
                 <span className="absolute left-4 top-4 rounded-full bg-red-500 px-4 py-2 text-sm font-bold text-white">
-                  -{Math.round(product.discountPercentage)}% OFF
+                  -{Math.round(discountPercentage)}% OFF
                 </span>
               )}
 
+              {/* Wishlist Button */}
               <button
                 onClick={handleToggleWishlist}
                 aria-label={saved ? "Remove from wishlist" : "Add to wishlist"}
@@ -165,7 +251,13 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
                     <img
                       src={image}
                       alt={`${product.title} ${index + 1}`}
+                      loading="lazy"
                       className="h-full w-full object-contain"
+                      onError={(event) => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.src =
+                          "https://placehold.co/200x200?text=Image";
+                      }}
                     />
                   </button>
                 ))}
@@ -175,10 +267,12 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
 
           {/* Product Information */}
           <div className="flex flex-col">
+            {/* Category */}
             <span className="w-fit rounded-full bg-green-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-green-700">
               {product.category}
             </span>
 
+            {/* Title */}
             <h1 className="mt-4 text-2xl font-bold leading-tight text-gray-900 sm:text-3xl lg:text-4xl">
               {product.title}
             </h1>
@@ -187,8 +281,9 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
             <div className="mt-4 flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-1">
                 <Star size={18} className="fill-amber-400 text-amber-400" />
+
                 <span className="font-semibold text-gray-800">
-                  {product.rating}
+                  {product.rating ?? "No rating"}
                 </span>
               </div>
 
@@ -204,19 +299,19 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
             </div>
 
             {/* Price */}
-            <div className="mt-7 flex items-center gap-3">
+            <div className="mt-7 flex flex-wrap items-center gap-3">
               <span className="text-3xl font-bold text-green-700">
                 ৳{discountedPrice.toFixed(2)}
               </span>
 
-              {product.discountPercentage > 0 && (
+              {discountPercentage > 0 && (
                 <>
                   <span className="text-lg text-gray-400 line-through">
                     ৳{product.price.toFixed(2)}
                   </span>
 
                   <span className="rounded-lg bg-red-50 px-3 py-1 text-xs font-bold text-red-600">
-                    Save {product.discountPercentage}%
+                    Save {discountPercentage}%
                   </span>
                 </>
               )}
@@ -256,7 +351,7 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
 
                   <button
                     onClick={increaseQuantity}
-                    disabled={quantity >= product.stock}
+                    disabled={isOutOfStock || quantity >= product.stock}
                     className="p-3 text-gray-600 transition hover:text-green-700 disabled:opacity-40"
                     aria-label="Increase quantity"
                   >
@@ -278,6 +373,7 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-4 font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-400"
               >
                 <ShoppingCart size={20} />
+
                 {isOutOfStock ? "Out of Stock" : "Add to Cart"}
               </button>
 
@@ -290,6 +386,7 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
                 }`}
               >
                 <Heart size={20} className={saved ? "fill-current" : ""} />
+
                 {saved ? "Saved" : "Wishlist"}
               </button>
             </div>
@@ -298,30 +395,36 @@ const ProductDetailsPage = ({ products = [] }: ProductDetailsPageProps) => {
             <div className="mt-8 grid grid-cols-1 gap-4 border-t border-gray-100 pt-6 sm:grid-cols-3">
               <div className="flex items-center gap-3">
                 <Truck size={23} className="text-green-600" />
+
                 <div>
                   <p className="text-xs font-semibold text-gray-800">
                     Fast Delivery
                   </p>
+
                   <p className="text-xs text-gray-400">Fresh at your door</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
                 <ShieldCheck size={23} className="text-green-600" />
+
                 <div>
                   <p className="text-xs font-semibold text-gray-800">
                     Quality Assured
                   </p>
+
                   <p className="text-xs text-gray-400">Carefully selected</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
                 <RefreshCw size={23} className="text-green-600" />
+
                 <div>
                   <p className="text-xs font-semibold text-gray-800">
                     Fresh Products
                   </p>
+
                   <p className="text-xs text-gray-400">Quality you can trust</p>
                 </div>
               </div>
